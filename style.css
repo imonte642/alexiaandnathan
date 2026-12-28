@@ -826,6 +826,11 @@ body {
     display: none;
 }
 
+.story-carousel-track.is-dragging {
+    scroll-snap-type: none;
+    scroll-behavior: auto;
+}
+
 .story .story-carousel-track .story-chapter {
     display: flex;
     flex-direction: column;

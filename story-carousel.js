@@ -29,6 +29,8 @@
     let focused = false;
     let settleTimer;
     let moving = false;
+    let touchStart = null;
+    let dragging = false;
     const pending = [];
 
     const settle = () => {
@@ -50,8 +52,55 @@
         current = (position - 1 + slides.length) % slides.length;
         status.textContent = `${current + 1} / ${slides.length}`;
         clearTimeout(settleTimer);
+        if (dragging) return;
         settleTimer = setTimeout(settle, 150);
     };
+
+    track.addEventListener('touchstart', (event) => {
+        if (event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        touchStart = { x: touch.clientX, y: touch.clientY, lastX: touch.clientX, horizontal: null };
+        clearTimeout(settleTimer);
+    }, { passive: true });
+
+    track.addEventListener('touchmove', (event) => {
+        if (!touchStart || event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        if (touchStart.horizontal === null) {
+            const dx = touch.clientX - touchStart.x;
+            const dy = touch.clientY - touchStart.y;
+            if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+            touchStart.horizontal = Math.abs(dx) > Math.abs(dy);
+            if (touchStart.horizontal) {
+                dragging = true;
+                moving = false;
+                pending.length = 0;
+                track.classList.add('is-dragging');
+            }
+        }
+        if (!touchStart.horizontal) return;
+        event.preventDefault();
+        let nextLeft = track.scrollLeft + touchStart.lastX - touch.clientX;
+        const width = track.clientWidth;
+        const loopWidth = slides.length * width;
+        if (nextLeft >= (slides.length + 1) * width) nextLeft -= loopWidth;
+        if (nextLeft <= 0) nextLeft += loopWidth;
+        track.scrollLeft = nextLeft;
+        touchStart.lastX = touch.clientX;
+    }, { passive: false });
+
+    const endTouch = () => {
+        touchStart = null;
+        if (!dragging) return;
+        dragging = false;
+        track.classList.remove('is-dragging');
+        const target = Math.round(track.scrollLeft / track.clientWidth);
+        track.scrollTo({ left: target * track.clientWidth, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+        clearTimeout(settleTimer);
+        settleTimer = setTimeout(settle, 150);
+    };
+    track.addEventListener('touchend', endTouch);
+    track.addEventListener('touchcancel', endTouch);
 
     const move = (direction) => {
         if (moving) {
